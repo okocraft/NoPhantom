@@ -2,7 +2,7 @@ plugins {
     java
 }
 
-java.toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 
 group = "net.okocraft"
 version = "1.0.0"
@@ -17,7 +17,7 @@ dependencies {
 }
 
 tasks.compileJava {
-    options.release.set(17)
+    options.release.set(25)
 }
 
 tasks.processResources {
