@@ -1,27 +1,26 @@
 plugins {
-    java
+    alias(libs.plugins.jcommon)
+    alias(libs.plugins.bundler)
+    alias(libs.plugins.run.paper)
 }
 
-java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+jcommon {
+    javaVersion = JavaVersion.VERSION_25
 
-group = "net.okocraft"
-version = "1.0.0"
+    setupPaperRepository()
 
-repositories {
-    mavenCentral()
-    maven("https://repo.papermc.io/repository/maven-public/")
+    commonDependencies {
+        compileOnly(libs.platform.paper)
+    }
 }
 
-dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.19.4-R0.1-SNAPSHOT")
+bundler {
+    replacePluginVersionForBukkit(version)
+    copyToRootBuildDirectory("NoPhantom-${project.version}.jar")
 }
 
-tasks.compileJava {
-    options.release.set(25)
-}
-
-tasks.processResources {
-    filesMatching(listOf("plugin.yml")) {
-        expand("projectVersion" to version)
+tasks {
+    runServer {
+        minecraftVersion(libs.versions.paper.get().replaceAfter(".build", "").removeSuffix(".build"))
     }
 }
