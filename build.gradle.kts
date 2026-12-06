@@ -1,26 +1,12 @@
 plugins {
-    alias(libs.plugins.jcommon)
-    alias(libs.plugins.bundler)
-    alias(libs.plugins.run.paper)
+    alias(libs.plugins.paperPlugin)
 }
 
-jcommon {
-    javaVersion = JavaVersion.VERSION_25
-
-    setupPaperRepository()
-
-    commonDependencies {
-        compileOnly(libs.platform.paper)
-    }
+repositories {
+    mavenCentral()
 }
 
-bundler {
-    replacePluginVersionForBukkit(version)
-    copyToRootBuildDirectory("NoPhantom-${project.version}.jar")
-}
-
-tasks {
-    runServer {
-        minecraftVersion(libs.versions.paper.get().replaceAfter(".build", "").removeSuffix(".build"))
-    }
+paperPlugin {
+    paper(libs.platform.paper)
+    jarName = "NoPhantom-${project.version}"
 }
