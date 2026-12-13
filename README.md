@@ -12,7 +12,7 @@ A Paper plugin that prevents phantoms from spawning by permission.
 ## 権限 / Permissions
 
 - `nophantom.denyspawn` - この権限を持つプレイヤーの周囲でファントムがスポーンしなくなります。
-- `nophantom.denyspawn.multi` - この権限を持つプレイヤーの 50 ブロック以内では、他のプレイヤーに対してもファントムがスポーン/ターゲットできなくなります。
+- `nophantom.denyspawn.multi` - この権限を持つプレイヤーが同じワールドにいて、X・Y・Z の各軸で 50 ブロック以内(一辺 100 ブロックの立方体の範囲)にいるプレイヤーに対して、ファントムがスポーン/ターゲットできなくなります。範囲は球ではなく立方体なので、水平の対角方向では最大約 86 ブロック離れていても対象になります。
 
 ## ビルド / Build
 
