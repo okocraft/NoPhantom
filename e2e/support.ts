@@ -47,9 +47,6 @@ export const STAY_WINDOW_MS = 5_000;
 /** Upper bound for the first target event of a summoned phantom. */
 const TARGET_TIMEOUT_MS = 20_000;
 
-/** Upper bound for the console to answer the forceload command. */
-const FORCELOAD_TIMEOUT_MS = 3_000;
-
 /** Positions in the flat test world (the surface is at y=-60), on forceloaded chunks. */
 export const ORIGIN = { x: 0, y: -60, z: 0 } as const;
 
@@ -126,12 +123,7 @@ export function protect(env: E2eEnv, ...names: string[]): void {
 }
 
 export async function prepareWorld(env: E2eEnv): Promise<void> {
-    // env.forceload throws for an area of several chunks: it waits for "Marked chunk(s) ", but the server answers "Marked 169 chunks ".
-    await env.server.runUntil(
-        "minecraft:forceload add -64 -64 128 128",
-        /Marked \d+ chunks/,
-        FORCELOAD_TIMEOUT_MS,
-    );
+    await env.forceload([-64, -64], [128, 128]);
 }
 
 /** A phantom is summoned this far above and aside the target player: inside the phantom's target scan box (+-16 horizontally) with a clear line of sight. */
