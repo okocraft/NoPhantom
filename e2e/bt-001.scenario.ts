@@ -21,10 +21,10 @@ export default scenario({
     files: { [WORLD_CONFIG_PATH]: worldConfig(true) },
     setupCommands: NIGHT_SETUP,
     async run(env, t) {
-        prepareWorld(env);
+        await prepareWorld(env);
         await env.teleport("Alice", ORIGIN.x, ORIGIN.y, ORIGIN.z);
         protect(env, "Alice");
-        await env.helper(`e2elisten ${SPAWN_EVENT}`);
+        await env.listen(SPAWN_EVENT);
 
         await t.step("Alice has no node (control)", async () => {
             const { events } = await eventPhase(env, t);
@@ -98,7 +98,7 @@ export default scenario({
 
         await t.step("Alice is an operator without the node", async () => {
             // Operator status is the condition under test (the node defaults to false), not a way to grant the permission.
-            env.server.command("op Alice");
+            env.server.command("minecraft:op Alice");
             const { events } = await eventPhase(env, t);
             t.check({
                 key: "op",

@@ -23,7 +23,11 @@ export function worldConfig(onlyInsomniacs: boolean): string {
 export const WORLD_CONFIG_PATH = "config/paper-world-defaults.yml";
 
 /** Phantoms spawn at night on a hard difficulty; the time never advances so it stays night. */
-export const NIGHT_SETUP = ["difficulty hard", "time set midnight", "gamerule advance_time false"];
+export const NIGHT_SETUP = [
+    "minecraft:difficulty hard",
+    "minecraft:time set midnight",
+    "minecraft:gamerule advance_time false",
+];
 
 export const SPAWN_EVENT = "com.destroystokyo.paper.event.entity.PhantomPreSpawnEvent";
 export const TARGET_EVENT = "org.bukkit.event.entity.EntityTargetLivingEntityEvent";
@@ -43,33 +47,55 @@ export const STAY_WINDOW_MS = 5_000;
 /** Upper bound for the first target event of a summoned phantom. */
 const TARGET_TIMEOUT_MS = 20_000;
 
+/** Upper bound for the console to answer the forceload command. */
+const FORCELOAD_TIMEOUT_MS = 3_000;
+
 /** Positions in the flat test world (the surface is at y=-60), on forceloaded chunks. */
 export const ORIGIN = { x: 0, y: -60, z: 0 } as const;
 
-function lines(env: E2eEnv, mark: number, event: string): string[] {
-    return env.server.since(mark).filter((l) => l.includes(`E2E EVENT name=${event}`));
-}
-
-/** `attempts` counts distinct seconds of the log: Paper fires one event per phantom, and one spawn attempt can fire several. */
+/**
+ * `attempts` counts distinct seconds of the log: Paper fires one event per phantom, and one spawn attempt can fire several.
+ * The calls come from `env.events`; only the log timestamp, which a call does not carry, is read from the raw lines.
+ */
 type Events = { total: number; cancelled: number; attempts: number };
 
 function tally(env: E2eEnv, mark: number): Events {
-    const all = lines(env, mark, "PhantomPreSpawnEvent");
-    const cancelled = all.filter((l) => l.includes("cancelled=true")).length;
-    const attempts = new Set(all.map((l) => l.match(/^\[(\d\d:\d\d:\d\d)/)?.[1] ?? l)).size;
-    return { total: all.length, cancelled, attempts };
+    const calls = env.events(mark, "PhantomPreSpawnEvent");
+    const seconds = env.server
+        .since(mark)
+        .filter((l) => l.includes("E2E EVENT name=PhantomPreSpawnEvent"))
+        .map((l) => l.match(/^\[(\d\d:\d\d:\d\d)/)?.[1] ?? l);
+    return {
+        total: calls.length,
+        cancelled: calls.filter((c) => c.cancelled === true).length,
+        attempts: new Set(seconds).size,
+    };
 }
 
 /** Number of phantoms in any world, from the vanilla command's own answer. */
 export async function phantoms(env: E2eEnv): Promise<number> {
-    const out = await env.server.runUntil(
-        "execute if entity @e[type=minecraft:phantom]",
-        /Test (passed|failed)/,
-        5_000,
+    return await env.matches("minecraft:execute if entity @e[type=minecraft:phantom]");
+}
+
+/**
+ * Moves `name` to a game mode and a position (the overworld unless `world` is given). A creative or spectator
+ * player gets no spawn attempts of its own, so such a mover adds no events.
+ */
+export async function place(
+    env: E2eEnv,
+    name: string,
+    mode: string,
+    x: number,
+    at: { y?: number; z?: number; world?: string } = {},
+): Promise<void> {
+    env.server.command(`minecraft:gamemode ${mode} ${name}`);
+    await env.teleport(
+        name,
+        x,
+        at.y ?? ORIGIN.y,
+        at.z ?? ORIGIN.z,
+        at.world ? { world: at.world } : {},
     );
-    const line = out.find((l) => /Test passed/.test(l));
-    const m = line?.match(/count: (\d+)/i);
-    return m ? Number(m[1]) : 0;
 }
 
 /**
@@ -80,7 +106,7 @@ export async function eventPhase(
     env: E2eEnv,
     t: { pause(ms: number, reason: string): Promise<void> },
 ): Promise<{ mark: number; events: Events }> {
-    env.server.command("kill @e[type=minecraft:phantom]");
+    env.server.command("minecraft:kill @e[type=minecraft:phantom]");
     await t.pause(
         SETTLE_MS,
         "the permission, game mode or position change must apply for more than two spawn attempts",
@@ -96,11 +122,16 @@ export async function eventPhase(
 /** Survival bots must survive the phantoms and mobs of a hard night. */
 export function protect(env: E2eEnv, ...names: string[]): void {
     for (const n of names)
-        env.server.command(`effect give ${n} minecraft:resistance infinite 4 true`);
+        env.server.command(`minecraft:effect give ${n} minecraft:resistance infinite 4 true`);
 }
 
-export function prepareWorld(env: E2eEnv): void {
-    env.server.command("forceload add -64 -64 128 128");
+export async function prepareWorld(env: E2eEnv): Promise<void> {
+    // env.forceload throws for an area of several chunks: it waits for "Marked chunk(s) ", but the server answers "Marked 169 chunks ".
+    await env.server.runUntil(
+        "minecraft:forceload add -64 -64 128 128",
+        /Marked \d+ chunks/,
+        FORCELOAD_TIMEOUT_MS,
+    );
 }
 
 /** A phantom is summoned this far above and aside the target player: inside the phantom's target scan box (+-16 horizontally) with a clear line of sight. */
@@ -115,19 +146,21 @@ export async function targetPhase(
     t: { pause(ms: number, reason: string): Promise<void> },
     player: string,
 ): Promise<{ targetEvents: number; phantomsAfter: number }> {
-    env.server.command("kill @e[type=!minecraft:player]");
+    env.server.command("minecraft:kill @e[type=!minecraft:player]");
     await t.pause(
         SETTLE_MS,
         "the permission, game mode or position change must apply before the phantom is summoned",
     );
     const mark = env.server.mark();
-    env.server.command(`execute at ${player} run summon minecraft:phantom ${PHANTOM_OFFSET}`);
+    env.server.command(
+        `minecraft:execute at ${player} run minecraft:summon minecraft:phantom ${PHANTOM_OFFSET}`,
+    );
     await env.waitUntil(
-        () => lines(env, mark, "EntityTargetLivingEntityEvent").length >= 1,
+        () => env.events(mark, "EntityTargetLivingEntityEvent").length >= 1,
         TARGET_TIMEOUT_MS,
     );
     return {
-        targetEvents: lines(env, mark, "EntityTargetLivingEntityEvent").length,
+        targetEvents: env.events(mark, "EntityTargetLivingEntityEvent").length,
         phantomsAfter: await phantoms(env),
     };
 }

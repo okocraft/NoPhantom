@@ -7,6 +7,7 @@ import {
     WORLD_CONFIG_PATH,
     eventPhase,
     phantoms,
+    place,
     prepareWorld,
     protect,
     worldConfig,
@@ -32,21 +33,11 @@ export default scenario({
     files: { [WORLD_CONFIG_PATH]: worldConfig(true) },
     setupCommands: NIGHT_SETUP,
     async run(env, t) {
-        prepareWorld(env);
+        await prepareWorld(env);
         await env.teleport("Alice", ORIGIN.x, ORIGIN.y, ORIGIN.z);
         protect(env, "Alice", "Mike");
-        await env.helper(`e2elisten ${SPAWN_EVENT}`);
-        // A creative or spectator player gets no spawn attempts of its own but still counts as a holder, so every event line belongs to Alice.
-        const mike = async (
-            x: number,
-            z: number,
-            mode: string,
-            world?: string,
-            y: number = ORIGIN.y,
-        ) => {
-            env.server.command(`gamemode ${mode} Mike`);
-            await env.teleport("Mike", x, y, z, world ? { world } : {});
-        };
+        await env.listen(SPAWN_EVENT);
+        // A creative or spectator Mike gets no spawn attempts of his own but still counts as a holder, so every event line belongs to Alice.
         const observe = async () => {
             const { events } = await eventPhase(env, t);
             return { events, spawned: await phantoms(env) };
@@ -55,7 +46,7 @@ export default scenario({
         await env.permission("Mike", MULTI, "true");
 
         await t.step("Mike holds multi but is 80 blocks away on x", async () => {
-            await mike(ORIGIN.x + FAR, ORIGIN.z, "creative");
+            await place(env, "Mike", "creative", ORIGIN.x + FAR);
             const { events, spawned } = await observe();
             t.check({
                 key: "far",
@@ -70,7 +61,7 @@ export default scenario({
             });
         });
         await t.step("Mike is 30 blocks away", async () => {
-            await mike(ORIGIN.x + NEAR, ORIGIN.z, "creative");
+            await place(env, "Mike", "creative", ORIGIN.x + NEAR);
             const { events, spawned } = await observe();
             t.check({
                 key: "near",
@@ -92,7 +83,7 @@ export default scenario({
             });
         });
         await t.step("Mike is 45 blocks away on both x and z", async () => {
-            await mike(ORIGIN.x + DIAGONAL, ORIGIN.z + DIAGONAL, "creative");
+            await place(env, "Mike", "creative", ORIGIN.x + DIAGONAL, { z: ORIGIN.z + DIAGONAL });
             // Regression pin of the current implementation (a +-50 box), not a README claim: see TESTING.md, held case H-1.
             const { events, spawned } = await observe();
             t.check({
@@ -114,7 +105,7 @@ export default scenario({
                 "minecraft:stone",
             );
             await env.teleport("Alice", ORIGIN.x, PLATFORM_Y, PLATFORM_Z);
-            await mike(ORIGIN.x + NEAR, PLATFORM_Z, "creative", undefined, PLATFORM_Y);
+            await place(env, "Mike", "creative", ORIGIN.x + NEAR, { y: PLATFORM_Y, z: PLATFORM_Z });
             const { events, spawned } = await observe();
             t.check({
                 key: "platform-same-world",
@@ -128,13 +119,11 @@ export default scenario({
             });
         });
         await t.step("Mike is in the Nether at the same x/z, 20 blocks higher", async () => {
-            await mike(
-                ORIGIN.x + NEAR,
-                PLATFORM_Z,
-                "creative",
-                "minecraft:the_nether",
-                PLATFORM_Y + 20,
-            );
+            await place(env, "Mike", "creative", ORIGIN.x + NEAR, {
+                y: PLATFORM_Y + 20,
+                z: PLATFORM_Z,
+                world: "minecraft:the_nether",
+            });
             const { events, spawned } = await observe();
             t.check({
                 key: "other-world",
@@ -150,7 +139,7 @@ export default scenario({
             await env.teleport("Alice", ORIGIN.x, ORIGIN.y, ORIGIN.z);
         });
         await t.step("Mike is a spectator 30 blocks away", async () => {
-            await mike(ORIGIN.x + NEAR, ORIGIN.z, "spectator");
+            await place(env, "Mike", "spectator", ORIGIN.x + NEAR);
             // Current behavior of the proximity check (no game mode filter), not stated by the README.
             const { events, spawned } = await observe();
             t.check({
@@ -165,7 +154,7 @@ export default scenario({
             });
         });
         await t.step("Mike is 30 blocks away without the multi node", async () => {
-            await mike(ORIGIN.x + NEAR, ORIGIN.z, "creative");
+            await place(env, "Mike", "creative", ORIGIN.x + NEAR);
             await env.permission("Mike", MULTI, "unset");
             const { events, spawned } = await observe();
             t.check({
@@ -199,8 +188,8 @@ export default scenario({
         });
         await t.step("Mike holds multi and is the only survival player", async () => {
             await env.permission("Mike", MULTI, "true");
-            env.server.command("gamemode creative Alice");
-            await mike(ORIGIN.x + FAR, ORIGIN.z, "survival");
+            env.server.command("minecraft:gamemode creative Alice");
+            await place(env, "Mike", "survival", ORIGIN.x + FAR);
             const { events, spawned } = await observe();
             t.check({
                 key: "self",

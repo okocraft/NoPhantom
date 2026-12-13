@@ -6,6 +6,7 @@ import {
     TARGET_EVENT,
     WORLD_CONFIG_PATH,
     phantoms,
+    place,
     prepareWorld,
     protect,
     targetPhase,
@@ -25,19 +26,15 @@ export default scenario({
     // Natural spawns are off so that the only mob, and the only target event, is the summoned phantom.
     setupCommands: [...NIGHT_SETUP, "gamerule spawn_phantoms false", "gamerule spawn_mobs false"],
     async run(env, t) {
-        prepareWorld(env);
+        await prepareWorld(env);
         await env.teleport("Alice", ORIGIN.x, ORIGIN.y, ORIGIN.z);
         protect(env, "Alice", "Mike");
-        await env.helper(`e2elisten ${TARGET_EVENT}`);
-        const mike = async (x: number, mode: string) => {
-            env.server.command(`gamemode ${mode} Mike`);
-            await env.teleport("Mike", x, ORIGIN.y, ORIGIN.z);
-        };
-        env.server.command("gamemode survival Alice");
+        await env.listen(TARGET_EVENT);
+        env.server.command("minecraft:gamemode survival Alice");
         await env.permission("Mike", MULTI, "true");
 
         await t.step("no holder near Alice (Mike is 80 blocks away)", async () => {
-            await mike(FAR, "creative");
+            await place(env, "Mike", "creative", FAR);
             const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
             t.check({
                 key: "control-targeted",
@@ -62,7 +59,7 @@ export default scenario({
         });
 
         await t.step("Mike (multi) is 30 blocks from Alice", async () => {
-            await mike(NEAR, "creative");
+            await place(env, "Mike", "creative", NEAR);
             const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
             t.check({
                 key: "removed-near",
@@ -76,8 +73,8 @@ export default scenario({
         });
 
         await t.step("Mike is the target himself", async () => {
-            env.server.command("gamemode creative Alice");
-            await mike(FAR, "survival");
+            env.server.command("minecraft:gamemode creative Alice");
+            await place(env, "Mike", "survival", FAR);
             const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Mike");
             t.check({
                 key: "removed-self",
@@ -88,13 +85,13 @@ export default scenario({
                     "the phantom is gone": phantomsAfter === 0,
                 },
             });
-            env.server.command("gamemode survival Alice");
+            env.server.command("minecraft:gamemode survival Alice");
         });
 
         await t.step("a neighbour holds only nophantom.denyspawn", async () => {
             await env.permission("Mike", MULTI, "unset");
             await env.permission("Mike", SINGLE, "true");
-            await mike(NEAR, "creative");
+            await place(env, "Mike", "creative", NEAR);
             const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
             t.check({
                 key: "single-targeted",

@@ -193,7 +193,7 @@ Verify that the plugin enables on the current Paper runtime.
 
 Pass criteria:
 - The server log shows NoPhantom enabled once.
-- No `Error occurred while enabling NoPhantom` line appears (Paper logs `Enabling` before `onEnable` runs).
+- No error is logged while the plugin enables (the implicit `server-errors` check covers the log from the start of the server; Paper logs a failing `onEnable` as an `ERROR` line).
 
 Covers:
 - CB-005

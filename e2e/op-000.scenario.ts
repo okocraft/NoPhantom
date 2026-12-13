@@ -11,15 +11,6 @@ export default scenario({
             observed: { enableLines: enabled },
             expect: { "the plugin was enabled once": enabled.length === 1 },
         });
-        // Paper logs "Enabling" before it calls onEnable, so a failing onEnable still leaves that line.
-        const failures = env.server.lines.filter((line) =>
-            /Error occurred while enabling NoPhantom|Could not load .*NoPhantom/.test(line),
-        );
-        t.check({
-            key: "no-enable-error",
-            title: "NoPhantom's enabling did not fail",
-            observed: { failures },
-            expect: { "no enabling error was logged": failures.length === 0 },
-        });
+        // An enabling failure is an ERROR line from the start of the server, which the implicit server-errors check covers.
     },
 });
