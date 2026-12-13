@@ -15,11 +15,11 @@ import {
 
 const MULTI = "nophantom.denyspawn.multi";
 const SINGLE = "nophantom.denyspawn";
-/** Well outside the +-50 box of the plugin's proximity check. */
+/** Well outside the documented range (a box of 50 blocks in each direction on all axes). */
 const FAR = 80;
 /** Well inside it. */
 const NEAR = 30;
-/** 45 blocks on both axes is about 64 blocks away, outside a 50 block sphere but inside the +-50 box. */
+/** 45 blocks on both axes is about 64 blocks away: inside the documented box range, which is not a sphere. */
 const DIAGONAL = 45;
 /** Alice's platform for the other-world phase: 100 blocks above the flat surface, within 50 blocks of the Nether's y range. */
 const PLATFORM_Y = 40;
@@ -84,7 +84,7 @@ export default scenario({
         });
         await t.step("Mike is 45 blocks away on both x and z", async () => {
             await place(env, "Mike", "creative", ORIGIN.x + DIAGONAL, { z: ORIGIN.z + DIAGONAL });
-            // Regression pin of the current implementation (a +-50 box), not a README claim: see TESTING.md, held case H-1.
+            // Documented consequence of the box range (README): the diagonal is protected.
             const { events, spawned } = await observe();
             t.check({
                 key: "diagonal",

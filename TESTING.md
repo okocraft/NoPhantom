@@ -250,7 +250,7 @@ Operation (Mike moves, Alice stays at the origin):
 Pass criteria:
 - Steps 1, 4, 6, 7: at least 3 events from two attempts, none cancelled, and a phantom exists.
 - Steps 2, 3, 5, 8: at least 3 events, all cancelled; after steps 2 and 8 no phantom exists after a window of four spawn attempts.
-- Steps 3 and 5 pin the current implementation (+-50 box, no game mode filter) and step 7 pins that only the multi node protects neighbours; they are not README claims (see held case H-1).
+- Step 3 is the documented range: the README defines it as a box of 50 blocks in each direction on all three axes in the holder's world, so the diagonal (about 64 blocks) is protected by design. Step 5 pins that the game mode of the holder does not matter (not stated in the README) and step 7 pins that only the multi node protects neighbours.
 - Step 4: the same-world holder cancels every event, the Nether holder (same x/z, inside the box vertically) cancels none and a phantom spawns.
 - No NoPhantom-related exception appears in the server log.
 
@@ -327,12 +327,6 @@ Related dependency points:
 
 Recommended verification:
 Manual: protect two players on either side of a region border with a multi holder.
-
-## Held cases (suspected bugs)
-
-### H-1: README says "within 50 blocks", the code checks a +-50 box
-
-`Main.java:36-40` calls `World#getNearbyPlayers(location, 50, ...)`, an axis-aligned box of +-50 on every axis (about 86.6 blocks on the diagonal and 50 vertically). The README (`nophantom.denyspawn.multi`) says phantoms cannot spawn or target within 50 blocks. A holder 45 blocks away on both x and z (about 64 blocks) protects (BT-002 step 3). Expected if a sphere was intended: not protected. Not asserted as correct; BT-002 step 3 only records the current implementation.
 
 ## Test Design Notes
 
