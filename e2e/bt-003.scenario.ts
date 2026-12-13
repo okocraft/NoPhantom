@@ -1,0 +1,144 @@
+import { scenario } from "@okocraft/paper-e2e";
+import {
+    NIGHT_SETUP,
+    ORIGIN,
+    STAY_WINDOW_MS,
+    TARGET_EVENT,
+    WORLD_CONFIG_PATH,
+    phantoms,
+    place,
+    prepareWorld,
+    protect,
+    targetPhase,
+    worldConfig,
+} from "./support.ts";
+
+const MULTI = "nophantom.denyspawn.multi";
+const SINGLE = "nophantom.denyspawn";
+const FAR = 80;
+const NEAR = 30;
+
+export default scenario({
+    id: "BT-003",
+    title: "A phantom that targets a player near a multi holder is removed",
+    bots: ["Alice", "Mike"],
+    files: { [WORLD_CONFIG_PATH]: worldConfig(false) },
+    // Natural spawns are off so that the only mob, and the only target event, is the summoned phantom.
+    setupCommands: [...NIGHT_SETUP, "gamerule spawn_phantoms false", "gamerule spawn_mobs false"],
+    async run(env, t) {
+        await prepareWorld(env);
+        await env.teleport("Alice", ORIGIN.x, ORIGIN.y, ORIGIN.z);
+        protect(env, "Alice", "Mike");
+        await env.listen(TARGET_EVENT);
+        env.server.command("minecraft:gamemode survival Alice");
+        await env.permission("Mike", MULTI, "true");
+
+        await t.step("no holder near Alice (Mike is 80 blocks away)", async () => {
+            await place(env, "Mike", "creative", FAR);
+            const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
+            t.check({
+                key: "control-targeted",
+                title: "A summoned phantom targets Alice when no holder is near and stays alive",
+                observed: { targetEvents, phantomsAfter },
+                expect: {
+                    "a target event was logged": targetEvents >= 1,
+                    "the phantom is still there": phantomsAfter === 1,
+                },
+            });
+            await t.checkAbsent({
+                key: "control-kept",
+                title: "The phantom is not removed afterwards",
+                control: "control-targeted",
+                window: {
+                    ms: STAY_WINDOW_MS,
+                    reason: "more than one target scan (about every 3 s) after the first target event",
+                },
+                observe: async () => ({ phantoms: await phantoms(env) }),
+                expect: (o) => ({ "the phantom is still there": o.phantoms === 1 }),
+            });
+        });
+
+        await t.step("Mike (multi) is 30 blocks from Alice", async () => {
+            await place(env, "Mike", "creative", NEAR);
+            const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
+            t.check({
+                key: "removed-near",
+                title: "The phantom that targets Alice is removed when a multi holder is 30 blocks away",
+                observed: { targetEvents, phantomsAfter },
+                expect: {
+                    "a target event was logged": targetEvents >= 1,
+                    "the phantom is gone": phantomsAfter === 0,
+                },
+            });
+        });
+
+        await t.step("Mike is the target himself", async () => {
+            env.server.command("minecraft:gamemode creative Alice");
+            await place(env, "Mike", "survival", FAR);
+            const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Mike");
+            t.check({
+                key: "removed-self",
+                title: "The phantom that targets a multi holder is removed",
+                observed: { targetEvents, phantomsAfter },
+                expect: {
+                    "a target event was logged": targetEvents >= 1,
+                    "the phantom is gone": phantomsAfter === 0,
+                },
+            });
+            env.server.command("minecraft:gamemode survival Alice");
+        });
+
+        await t.step("a neighbour holds only nophantom.denyspawn", async () => {
+            await env.permission("Mike", MULTI, "unset");
+            await env.permission("Mike", SINGLE, "true");
+            await place(env, "Mike", "creative", NEAR);
+            const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
+            t.check({
+                key: "single-targeted",
+                title: "A neighbour with only denyspawn does not remove the phantom that targets Alice",
+                observed: { targetEvents, phantomsAfter },
+                expect: {
+                    "a target event was logged": targetEvents >= 1,
+                    "the phantom is still there": phantomsAfter === 1,
+                },
+            });
+            await t.checkAbsent({
+                key: "single-kept",
+                title: "The phantom is not removed afterwards",
+                control: "removed-near",
+                window: {
+                    ms: STAY_WINDOW_MS,
+                    reason: "more than one target scan (about every 3 s) after the first target event",
+                },
+                observe: async () => ({ phantoms: await phantoms(env) }),
+                expect: (o) => ({ "the phantom is still there": o.phantoms === 1 }),
+            });
+        });
+
+        await t.step("Alice herself holds only nophantom.denyspawn", async () => {
+            await env.permission("Mike", SINGLE, "unset");
+            await env.permission("Alice", SINGLE, "true");
+            const { targetEvents, phantomsAfter } = await targetPhase(env, t, "Alice");
+            t.check({
+                key: "own-single",
+                title: "A phantom still targets a plain denyspawn holder",
+                observed: { targetEvents, phantomsAfter },
+                expect: {
+                    "a target event was logged": targetEvents >= 1,
+                    "the phantom is still there": phantomsAfter === 1,
+                },
+            });
+            await t.checkAbsent({
+                key: "own-single-kept",
+                title: "The phantom is not removed afterwards",
+                control: "removed-near",
+                window: {
+                    ms: STAY_WINDOW_MS,
+                    reason: "more than one target scan (about every 3 s) after the first target event",
+                },
+                observe: async () => ({ phantoms: await phantoms(env) }),
+                expect: (o) => ({ "the phantom is still there": o.phantoms === 1 }),
+            });
+        });
+    },
+});
